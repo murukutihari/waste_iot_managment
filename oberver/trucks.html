@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<title>Smart Truck Monitoring</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.socket.io/4.0.1/socket.io.min.js"></script>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:#f4f6f9;
+}
+
+.layout{
+display:grid;
+grid-template-columns:70% 30%;
+height:90vh;
+}
+
+#map{
+height:100%;
+}
+
+#truckPanel{
+padding:15px;
+background:#f4f6f9;
+overflow:auto;
+}
+
+.truck-card{
+background:white;
+padding:15px;
+margin-bottom:12px;
+border-radius:10px;
+box-shadow:0 3px 6px rgba(0,0,0,0.1);
+cursor:pointer;
+transition:0.3s;
+}
+
+.truck-card:hover{
+transform:scale(1.03);
+background:#e3f2fd;
+}
+
+.controls{
+padding:10px;
+}
+.load-bar{
+width:100%;
+height:8px;
+background:#ddd;
+border-radius:5px;
+margin-top:6px;
+}
+
+.load-fill{
+height:8px;
+background:#4CAF50;
+border-radius:5px;
+transition:width 0.4s;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h2 style="padding:10px;">🚛 Smart Truck Monitoring</h2>
+
+<div class="controls">
+
+<select id="areaSelect">
+<option value="">All Areas</option>
+</select>
+
+<button onclick="loadTrucks()">Filter</button>
+
+<button onclick="showHistory()">History</button>
+
+</div>
+
+<div class="layout">
+
+<div id="map"></div>
+
+<div id="truckPanel">
+
+<h3>Trucks</h3>
+
+<div id="truckList"></div>
+
+</div>
+
+</div>
+
+<!-- HISTORY -->
+
+<div id="historySection" style="display:none;padding:20px">
+
+<h3>Truck History</h3>
+
+<input type="date" id="historyDate">
+
+<button onclick="loadHistory()">Load</button>
+
+<table border="1" width="100%" style="margin-top:20px">
+
+<thead>
+<tr>
+<th>Truck</th>
+<th>Date</th>
+<th>Route</th>
+</tr>
+</thead>
+
+<tbody id="historyBody"></tbody>
+
+</table>
+
+</div>
+
+<script>
+
+let map
+let truckMarkers={}
+
+// 🚛 Truck icon
+let truckIcon = L.icon({
+    iconUrl:"https://cdn-icons-png.flaticon.com/512/1995/1995574.png",
+    iconSize:[35,35]
+});
+
+function initMap(){
+
+map=L.map("map").setView([13.2461571,79.1141887],12)
+
+L.tileLayer(
+'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+).addTo(map)
+
+}
+
+initMap()
+
+/* Load areas */
+
+function loadAreas(){
+
+fetch("/api/truck-areas")
+
+.then(res=>res.json())
+
+.then(data=>{
+
+const select=document.getElementById("areaSelect")
+
+data.forEach(area=>{
+
+select.innerHTML+=`<option value="${area}">${area}</option>`
+
+})
+
+})
+
+}
+
+/* Load trucks */
+
+function loadTrucks(){
+
+const area=document.getElementById("areaSelect").value
+
+fetch("/api/trucks")
+
+.then(res=>res.json())
+
+.then(data=>{
+
+const list=document.getElementById("truckList")
+
+list.innerHTML=""
+
+for(let key in truckMarkers){
+map.removeLayer(truckMarkers[key])
+}
+
+truckMarkers={}
+
+data.forEach(truck=>{
+
+if(area && truck.area!==area){
+return
+}
+
+let card=document.createElement("div")
+
+card.className="truck-card"
+
+card.innerHTML=`
+<b>🚛 ${truck.name}</b><br>
+Area: ${truck.area}
+
+<div class="load-bar">
+<div class="load-fill" style="width:${truck.level}%"></div>
+</div>
+
+<p>Load: ${truck.level}%</p>
+`
+
+card.onclick=function(){
+
+window.location.href=`route.html?truck=${truck.name}`
+
+}
+
+list.appendChild(card)
+
+/* show fallback location */
+
+if(truck.latitude && truck.longitude){
+
+    let marker = L.marker(
+        [truck.latitude, truck.longitude],
+        {icon: truckIcon}
+    ).addTo(map)
+    .bindPopup("🚛 "+truck.name+"<br>Area: "+truck.area);
+
+    truckMarkers[truck.name] = marker;
+}
+
+
+})
+
+})
+
+}
+
+/* live updates */
+
+var socket=io("http://127.0.0.1:5000")
+
+socket.on("truck_update", function(data){
+
+    let id = data.truck_id
+    let lat = data.latitude
+    let lon = data.longitude
+
+    if(truckMarkers[id]){
+
+        let marker = truckMarkers[id]
+
+        let start = marker.getLatLng()
+
+        let end = L.latLng(lat,lon)
+
+        let steps = 20
+        let i=0
+
+        let interval=setInterval(()=>{
+
+            i++
+
+            let latMove = start.lat + (end.lat-start.lat)*(i/steps)
+            let lonMove = start.lng + (end.lng-start.lng)*(i/steps)
+
+            marker.setLatLng([latMove,lonMove])
+
+            if(i>=steps){
+                clearInterval(interval)
+            }
+
+        },100)
+
+    }
+
+})
+
+/* History */
+
+function showHistory(){
+
+document.getElementById("historySection").style.display="block"
+
+}
+
+function loadHistory(){
+
+const date=document.getElementById("historyDate").value
+
+fetch(`/api/truck-history?date=${date}`)
+
+.then(res=>res.json())
+
+.then(data=>{
+
+const body=document.getElementById("historyBody")
+
+body.innerHTML=""
+
+data.forEach(h=>{
+
+body.innerHTML+=`
+<tr>
+<td>${h.truck_id}</td>
+<td>${h.date}</td>
+<td><a href="${h.route}" target="_blank">Open Route</a></td>
+</tr>
+`
+
+})
+
+})
+
+}
+
+loadAreas()
+loadTrucks()
+
+</script>
+
+</body>
+</html>

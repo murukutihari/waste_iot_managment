@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>History</title>
+</head>
+<body>
+
+<h2>📅 Route History</h2>
+
+<input type="date" id="datePicker">
+<button onclick="loadHistory()">Search</button>
+
+<div id="historyContainer"></div>
+
+<script>
+function loadHistory() {
+    const date = document.getElementById("datePicker").value;
+
+    fetch(`/api/history?date=${date}`)
+        .then(res => res.json())
+        .then(data => {
+            const container = document.getElementById("historyContainer");
+            container.innerHTML = "";
+
+            data.forEach(item => {
+                const div = document.createElement("div");
+                div.innerHTML = `
+                    <p>Date: ${item.date}</p>
+                    <p>Truck: ${item.truck}</p>
+                    <p>Total Waste: ${item.total}</p>
+                `;
+                container.appendChild(div);
+            });
+        });
+}
+</script>
+
+</body>
+</html>

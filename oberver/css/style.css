@@ -1,0 +1,72 @@
+body{
+margin:0;
+font-family:Arial;
+background:#f4f6f9;
+}
+
+.layout{
+display:flex;
+}
+
+.sidebar{
+width:230px;
+background:#0f172a;
+color:white;
+height:100vh;
+padding:20px;
+}
+
+.sidebar a{
+display:block;
+padding:12px;
+color:white;
+text-decoration:none;
+margin:8px 0;
+background:#1e293b;
+border-radius:6px;
+}
+
+.sidebar a:hover{
+background:#334155;
+}
+
+.content{
+flex:1;
+}
+
+.topbar{
+background:white;
+padding:15px;
+box-shadow:0 2px 5px rgba(0,0,0,0.1);
+}
+
+.card-container{
+display:flex;
+gap:20px;
+flex-wrap:wrap;
+padding:20px;
+}
+
+.card{
+background:white;
+padding:15px;
+width:180px;
+border-radius:10px;
+box-shadow:0 3px 8px rgba(0,0,0,0.1);
+text-align:center;
+transition:0.3s;
+}
+
+.card:hover{
+transform:scale(1.05);
+}
+
+.green{border-left:6px solid green;}
+.yellow{border-left:6px solid orange;}
+.red{border-left:6px solid red;}
+
+.map{
+height:350px;
+margin:20px;
+border-radius:10px;
+}

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+.card-container {
+    display:flex;
+    flex-wrap:wrap;
+    gap:20px;
+    padding:20px;
+}
+
+.bin-card {
+    background:white;
+    width:220px;
+    padding:15px;
+    border-radius:10px;
+    box-shadow:0 4px 10px rgba(0,0,0,0.1);
+    animation:fadeIn 0.6s ease-in-out;
+}
+
+.progress {
+    background:#eee;
+    border-radius:20px;
+    overflow:hidden;
+}
+
+.bar {
+    height:20px;
+    color:white;
+    text-align:center;
+    line-height:20px;
+    transition:width 1s;
+}
+
+@keyframes fadeIn {
+    from {opacity:0; transform:translateY(10px);}
+    to {opacity:1; transform:translateY(0);}
+}
+</style>
+</head>
+
+<body>
+
+<h2>Smart Bin Dashboard</h2>
+
+<select id="areaSelect">
+<option value="">Loading areas...</option>
+</select>
+
+<div class="card-container" id="binCards"></div>
+<div id="map" style="height:400px;"></div>
+
+<canvas id="historyChart"></canvas>
+
+<script>
+
+const socket = io("http://127.0.0.1:5000");
+
+// MAP
+let map = L.map('map').setView([13.2461571,79.1141887], 13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© OpenStreetMap'
+}).addTo(map);
+
+let markers = {};
+let chart;
+function loadBins(){
+
+    const area = document.getElementById("areaSelect").value;
+
+    fetch(`http://127.0.0.1:5000/api/bins?area=${area}`)
+    .then(res => res.json())
+    .then(data => {
+
+        console.log("Bins:", data);   // DEBUG
+
+        const container = document.getElementById("binCards");
+        container.innerHTML = "";
+
+        // remove old markers
+        for (let key in markers){
+            map.removeLayer(markers[key]);
+        }
+        markers = {};
+
+        let group = [];
+
+        data.forEach(bin => {
+
+            const lat = parseFloat(bin.latitude);
+            const lon = parseFloat(bin.longitude);
+
+            if(!lat || !lon){
+                console.log("Invalid coordinates:", bin);
+                return;
+            }
+            let color;
+
+            if(bin.fill_level == 0) color = "blue";
+            else if(bin.fill_level <= 40) color = "green";
+            else if(bin.fill_level <= 70) color = "orange";
+            else color = "red";
+
+            // BIN CARD
+            const card = document.createElement("div");
+            card.className = "bin-card";
+            card.innerHTML = `
+                <h3>${bin.bin_code}</h3>
+                <p>Area: ${bin.area}</p>
+                <div class="progress">
+                    <div class="bar" style="width:${bin.fill_level}%; background:${color}">
+                        ${bin.fill_level}%
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+
+            // MAP MARKER
+            const marker = L.circleMarker(
+                [lat, lon],
+                {
+                    color: color,
+                    radius: 10,
+                    fillOpacity: 0.8
+                }
+            ).addTo(map)
+            .bindPopup(`<b>${bin.bin_code}</b><br>${bin.area}`);
+
+            marker.on("click", () => {
+                loadHistory(bin.id);
+            });
+
+            markers[bin.id] = marker;
+
+            group.push([lat, lon]);
+
+        });
+
+        // AUTO ZOOM MAP
+        if(group.length > 0){
+            map.fitBounds(group);
+        }
+
+    })
+    .catch(err => {
+        console.error("Error loading bins:", err);
+    });
+
+}
+
+function loadHistory(binId){
+
+    fetch(`/api/bin-history/${binId}`)
+    .then(res=>res.json())
+    .then(data=>{
+
+        const labels=data.map(d=>d.time).reverse();
+        const values=data.map(d=>d.fill_level).reverse();
+
+        if(chart) chart.destroy();
+
+        chart=new Chart(
+            document.getElementById("historyChart"),
+            {
+                type:"line",
+                data:{
+                    labels:labels,
+                    datasets:[{
+                        label:"Fill Level %",
+                        data:values,
+                        borderColor:"blue",
+                        fill:false
+                    }]
+                }
+            }
+        );
+    });
+}
+
+// REAL TIME SOCKET UPDATE
+socket.on("bin_update",()=>{
+    loadBins();
+});
+
+// AUTO REFRESH
+setInterval(loadBins,5000);
+
+// AREA CHANGE
+document.getElementById("areaSelect").addEventListener("change",()=>{
+    loadBins();
+});
+
+function loadAreas(){
+
+    fetch("http://127.0.0.1:5000/api/areas")
+    .then(res=>res.json())
+    .then(data=>{
+
+        const select=document.getElementById("areaSelect");
+        select.innerHTML='<option value="">All Areas</option>';
+
+        data.forEach(area=>{
+            select.innerHTML+=`<option value="${area}">${area}</option>`;
+        });
+
+    });
+}
+
+loadAreas();
+loadBins();
+
+</script>
+</body>
+</html>

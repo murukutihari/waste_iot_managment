@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Driver Live Tracking</title>
+    <script src="https://cdn.socket.io/4.0.1/socket.io.min.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(to right, #1e3c72, #2a5298);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0px 8px 20px rgba(0,0,0,0.2);
+            width: 350px;
+            text-align: center;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+            color: #2a5298;
+        }
+
+        label {
+            font-weight: bold;
+        }
+
+        select {
+            width: 100%;
+            padding: 10px;
+            margin-top: 8px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #2a5298;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #1e3c72;
+        }
+
+        .status {
+            margin-top: 15px;
+            font-size: 14px;
+            color: green;
+        }
+    </style>
+
+</head>
+<body>
+
+<div class="card">
+    <h2>🚛 Live Tracking</h2>
+
+    <label>Select Truck</label>
+    <select id="truckSelect"></select>
+
+    <button onclick="startTracking()">Start Live Location</button>
+
+    <div class="status" id="status"></div>
+</div>
+
+<script>
+
+var socket = io("http://127.0.0.1:5000");
+
+function startTracking(){
+
+    var truck_id = document.getElementById("truckSelect").value;
+
+    if (!truck_id){
+        alert("Please select a Truck ID");
+        return;
+    }
+
+    if (navigator.geolocation){
+
+        navigator.geolocation.watchPosition(
+            function(position){
+
+                socket.emit('truck_location',{
+                    truck_id: truck_id,
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude
+                });
+
+                document.getElementById("status").innerHTML =
+                    "📡 Sending Live Location...";
+
+            },
+            function(error){
+                alert("Error getting location: " + error.message);
+            },
+            {
+                enableHighAccuracy: true,
+                maximumAge: 10000,
+                timeout: 20000
+            }
+        );
+
+        alert("Live tracking started!");
+
+    } else {
+        alert("Geolocation not supported!");
+    }
+}
+// Load trucks from backend
+window.onload = function() {
+
+    fetch("http://127.0.0.1:5000/api/trucks")
+        .then(response => response.json())
+        .then(data => {
+
+            let select = document.getElementById("truckSelect");
+
+            // Clear existing options
+            select.innerHTML = "";
+
+            // Default option
+            let defaultOption = document.createElement("option");
+            defaultOption.value = "";
+            defaultOption.text = "-- Select Truck --";
+            select.appendChild(defaultOption);
+
+            // Add trucks from database
+            data.forEach(truck => {
+                let option = document.createElement("option");
+                option.value = truck.name;   // truck_number
+                option.text = truck.name;
+                select.appendChild(option);
+            });
+
+        })
+        .catch(error => {
+            console.error("Error loading trucks:", error);
+        });
+};
+
+</script>
+
+</body>
+</html>

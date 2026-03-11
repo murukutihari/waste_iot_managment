@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SmartBin Login</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="center">
+
+<div class="login-card">
+    <h2>SmartBin System</h2>
+
+    <select id="role" onchange="toggleTruck()">
+        <option value="admin">Admin</option>
+        <option value="observer">Observer</option>
+        <option value="driver">Driver</option>
+    </select>
+
+    <!-- Username (Admin/Observer only) -->
+    <input type="text" id="username" placeholder="Username">
+
+    <!-- Truck select (Driver only) -->
+    <select id="truck_id" style="display:none;">
+        <option value="">Select Truck</option>
+        <option value="1">Truck 1</option>
+        <option value="2">Truck 2</option>
+        <option value="3">Truck 3</option>
+    </select>
+
+    <input type="password" id="password" placeholder="Password">
+
+    <button onclick="login()">Login</button>
+
+    <p id="error" class="error"></p>
+</div>
+
+<script src="javascript/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<canvas id="binChart"></canvas>
+
+<script>
+function loadBinAnalytics(binId){
+
+    fetch(`/api/bin-analytics/${binId}`)
+    .then(res=>res.json())
+    .then(data=>{
+
+        const ctx = document.getElementById('binChart');
+
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: 'Fill Level (%)',
+                    data: data.values,
+                    borderWidth: 2,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 100
+                    }
+                }
+            }
+        });
+
+    });
+}
+</script>
+
+</body>
+</html>
